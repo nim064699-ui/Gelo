@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>CRUN Image to Video</title>
+
+<style>
+body {
+  font-family: Arial;
+  background: #0f172a;
+  color: white;
+  text-align: center;
+  padding: 20px;
+}
+
+.container {
+  max-width: 500px;
+  margin: auto;
+  background: #1e293b;
+  padding: 20px;
+  border-radius: 12px;
+}
+
+input, textarea, select, button {
+  width: 100%;
+  padding: 10px;
+  margin-top: 10px;
+  border-radius: 8px;
+  border: none;
+}
+
+button {
+  background: #38bdf8;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+video {
+  width: 100%;
+  margin-top: 15px;
+}
+
+.download {
+  display: none;
+  background: #22c55e;
+  padding: 10px;
+  margin-top: 10px;
+  text-decoration: none;
+  color: black;
+  font-weight: bold;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+  <h2>🎬 CRUN Image → Video</h2>
+
+  <!-- URL IMAGE -->
+  <input type="text" id="imageUrl" placeholder="Masukkan URL gambar (https://...)" />
+
+  <textarea id="prompt" placeholder="Contoh: cinematic, soft lighting, slow motion..."></textarea>
+
+  <select id="ratio">
+    <option value="1:1">1:1</option>
+    <option value="16:9">16:9</option>
+    <option value="9:16">9:16</option>
+  </select>
+
+  <select id="duration">
+    <option value="8">8 detik</option>
+    <option value="12" selected>12 detik</option>
+  </select>
+
+  <select id="resolution">
+    <option value="720p">720p</option>
+    <option value="1080p">1080p</option>
+  </select>
+
+  <button onclick="generate()">🚀 Generate</button>
+
+  <p id="status"></p>
+
+  <video id="video" controls></video>
+  <a id="download" class="download">⬇ Download</a>
+</div>
+
+<script>
+const API_KEY = "ak_F706JoTg6Mxg8cky42cdXxJTh0MLf3cN";
+
+/* STEP 1: CREATE TASK */
+async function generate() {
+  const imageUrl = document.getElementById("imageUrl").value;
+  const prompt = document.getElementById("prompt").value;
+  const ratio = document.getElementById("ratio").value;
+  const duration = document.getElementById("duration").value;
+  const resolution = document.getElementById("resolution").value;
+  const status = document.getElementById("status");
+
+  if (!imageUrl) {
+    alert("Masukkan URL gambar!");
+    return;
+  }
+
+  status.innerText = "⏳ Membuat task...";
+
+  const res = await fetch("https://api.crun.ai/api/v1/client/job/CreateTask", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-key": ak_F706JoTg6Mxg8cky42cdXxJTh0MLf3cN
+    },
+    body: JSON.stringify({
+      model: "grok-imagine/i2v",
+      input: {
+        img_urls: [imageUrl],
+        prompt: prompt,
+        duration: parseInt(duration),
+        resolution: resolution,
+        aspect_ratio: ratio,
+        mode: "normal"
+      }
+    })
+  });
+
+  const data = await res.json();
+  const taskId = data.data.task_id;
+
+  status.innerText = "🎬 Rendering video...";
+
+  checkStatus(taskId);
+}
+
+/* STEP 2: CEK STATUS */
+async function checkStatus(taskId) {
+  const statusText = document.getElementById("status");
+
+  const interval = setInterval(async () => {
+    const res = await fetch(
+      `https://api.crun.ai/api/v1/client/job/${taskId}`,
+      {
+        headers: {
+          "x-api-key": ak_F706JoTg6Mxg8cky42cdXxJTh0MLf3cN
+        }
+      }
+    );
+
+    const data = await res.json();
+
+    if (data.data.status === "succeeded") {
+      clearInterval(interval);
+
+      const videoUrl = data.data.output.video;
+
+      const video = document.getElementById("video");
+      video.src = videoUrl;
+
+      const download = document.getElementById("download");
+      download.href = videoUrl;
+      download.style.display = "block";
+
+      statusText.innerText = "✅ Video selesai!";
+    }
+
+    if (data.data.status === "failed") {
+      clearInterval(interval);
+      statusText.innerText = "❌ Gagal!";
+    }
+
+  }, 3000);
+}
+</script>
+
+</body>
+  </html>
